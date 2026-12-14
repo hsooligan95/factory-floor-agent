@@ -30,7 +30,7 @@ question by passing it as an argument:
 python run_agent.py "What is a state graph in LangGraph and how does state flow through it?"
 ```
 
-Requires Python 3.10+. Dependencies: `langgraph` and `langchain-core`
+Requires Python 3.11+. Dependencies: `langgraph` 1.3.3 and `langchain-core` 1.9.4, pinned in `requirements.txt`.
 (the retrieval and composition layers are standard library only).
 
 ## Agent2Agent (A2A) endpoint
