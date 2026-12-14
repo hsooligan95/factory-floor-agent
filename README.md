@@ -33,6 +33,81 @@ python run_agent.py "What is a state graph in LangGraph and how does state flow 
 Requires Python 3.10+. Dependencies: `langgraph` and `langchain-core`
 (the retrieval and composition layers are standard library only).
 
+## Agent2Agent (A2A) endpoint
+
+The same agent is also published as an [A2A](https://a2a-protocol.org/)
+agent (protocol version 0.3.0), so another agent can discover it from
+its agent card and call it over JSON-RPC — no shared code, just the
+wire format. The endpoint runs the identical graph as the CLI: same
+corpus, same groundedness check, same abstention behaviour. The server
+is standard library only (`a2a_server.py`); no new dependencies and no
+API key are needed.
+
+Start the server (default port 8000):
+
+```bash
+python a2a_server.py            # or: python a2a_server.py --port 8000
+```
+
+Discovery — fetch the agent card (also committed to this repository at
+[`.well-known/agent-card.json`](.well-known/agent-card.json); the
+server serves the same card with its `url` rewritten to the address it
+is actually listening on):
+
+```text
+GET http://localhost:8000/.well-known/agent-card.json
+```
+
+Or run the whole flow — discovery plus a real task call — with the
+bundled independent client, which starts the server on a free port,
+validates the card, sends one `message/send` request, and prints the
+returned task:
+
+```bash
+python a2a_client_demo.py
+```
+
+Real captured output from that client demo (trimmed; the demo uses a
+random free port, and ids differ per run):
+
+```text
+=== Agent card (GET /.well-known/agent-card.json) ===
+{
+  "name": "Factory Floor Agent",
+  "protocolVersion": "0.3.0",
+  "version": "1.0.0",
+  "url": "http://localhost:37501",
+  "capabilities": {"streaming": false, "pushNotifications": false,
+                   "stateTransitionHistory": false},
+  "skills": [
+    {"id": "grounded-docs-qa", "name": "Grounded documentation Q&A",
+     "tags": ["langgraph", "rag", "documentation", "groundedness"],
+     ...}
+  ]
+}
+
+=== Request (POST /, JSON-RPC message/send) ===
+{"jsonrpc": "2.0", "id": 1, "method": "message/send",
+ "params": {"message": {"role": "user",
+   "parts": [{"kind": "text",
+              "text": "What is a state graph in LangGraph and how does state flow through it?"}]}}}
+
+=== Response ===
+{"jsonrpc": "2.0", "id": 1,
+ "result": {"kind": "task",
+   "id": "8ce4d97a-240c-495f-b650-57742072743c",
+   "status": {"state": "completed"},
+   "artifacts": [{"name": "answer", "parts": [{"kind": "text",
+     "text": "LangGraph merges that update into the state before the next node runs, so state flows through the graph step by step and every later node sees the work of earlier nodes. ..."}]}]}}
+
+Task 8ce4d97a-240c-495f-b650-57742072743c completed.
+A2A client demo: PASS
+```
+
+The server also answers `tasks/get` for a previously returned task id
+from its in-memory store, and returns standard JSON-RPC errors for
+unknown methods or malformed requests.
+
 ## What it does
 
 1. **Plan / route** — classifies the question (concept, how-to, comparison,
@@ -203,6 +278,9 @@ captured output is in `demo-context-vault-output.txt`.
 
 ```text
 run_agent.py          CLI entry point (one run command)
+a2a_server.py         A2A endpoint: agent card + JSON-RPC message/send, tasks/get
+a2a_client_demo.py    Independent A2A client smoke demo (discovery + task call)
+.well-known/agent-card.json  The published A2A agent card
 src/agent.py          LangGraph state machine (4 nodes + conditional edge)
 src/retrieval.py      Chunking + hybrid BM25 / TF-IDF retrieval
 src/trace_emit.py     Optional AgentTrace run-record emitter (off by default)
