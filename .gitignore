@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .env
+
+# Graphify knowledge graph output
+graphify-out/
